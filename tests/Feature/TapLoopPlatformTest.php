@@ -719,4 +719,71 @@ class TapLoopPlatformTest extends TestCase
         // Non-numeric /admin/clients/not-a-number returns 404 cleanly (whereNumber enforced)
         $this->get('/admin/clients/not-a-number')->assertNotFound();
     }
+
+    public function test_legacy_custom_colors_cannot_override_templates_and_editor_removes_color_pickers(): void
+    {
+        $admin = $this->makeAdmin();
+        [$tenant] = $this->makeClient('legacy-color', 'legacy@test.local');
+        $prestigeTpl = Template::where('key', 'prestige')->firstOrFail();
+        $eliteTpl = Template::where('key', 'elite')->firstOrFail();
+        $novaTpl = Template::where('key', 'nova')->firstOrFail();
+
+        // Simulate legacy Prestige cream/orange color overrides stored in DB
+        $card = $this->makeCard($tenant, 'elite', 'legacy-elite-card', 'PUBLISHED');
+        $card->forceFill([
+            'primary_color' => '#B64C17',
+            'secondary_color' => '#382418',
+            'accent_color' => '#C9632B',
+            'background_color' => '#F4EBDE',
+            'text_color' => '#302923',
+            'company_description' => 'Full-width editorial description for Elite company section.',
+            'about_photo_path' => '/assets/images/demo/elite-boardroom.webp',
+        ])->save();
+
+        // Canonical palette ignores legacy DB overrides completely
+        $palette = $card->fresh(['template'])->effectivePalette();
+        $this->assertEquals('#DFC17D', $palette['primary']);
+        $this->assertEquals('#10100F', $palette['background']);
+
+        // Public Elite card has NO inline Prestige color overrides, NO split about image, versioned CSS
+        $eliteHtml = $this->get('/c/legacy-elite-card')->assertOk();
+        $eliteHtml->assertSee('tpl-elite.css?v=', false);
+        $eliteHtml->assertDontSee('#B64C17', false);
+        $eliteHtml->assertDontSee('#F4EBDE', false);
+        $eliteHtml->assertDontSee('elite-about-img', false);
+        $eliteHtml->assertSee('Full-width editorial description for Elite company section.');
+
+        // Editor must NOT display color pickers or Reset Template Colors
+        $editor = $this->actingAs($admin)->get(route('client.cards.edit', $card))->assertOk();
+        $editor->assertSee('5. Select Card Template');
+        $editor->assertDontSee('Template Selection &amp; Colors', false);
+        $editor->assertDontSee('name="primary_color"', false);
+        $editor->assertDontSee('name="background_color"', false);
+        $editor->assertDontSee('Reset Template Colors');
+
+        // Crafted request payload with custom colors MUST be ignored and cleared on publish
+        $this->actingAs($admin)->put(route('client.cards.update', $card), [
+            'template_id' => $eliteTpl->id,
+            'slug' => $card->slug,
+            'full_name' => $card->full_name,
+            'company_description' => 'Updated Elite description',
+            'primary_color' => '#FF00AA',
+            'background_color' => '#00FFCC',
+            'action' => 'publish',
+        ])->assertRedirect(route('client.cards.edit', $card));
+
+        $fresh = $card->fresh();
+        $this->assertNull($fresh->primary_color);
+        $this->assertNull($fresh->background_color);
+        $this->get('/c/legacy-elite-card')->assertOk()
+            ->assertDontSee('#FF00AA', false)
+            ->assertDontSee('#00FFCC', false);
+
+        // Switching across Prestige and Nova uses each template's versioned stylesheet cleanly
+        $this->actingAs($admin)->post(route('client.cards.template', $card), ['template_id' => $prestigeTpl->id]);
+        $this->get('/c/legacy-elite-card')->assertOk()->assertSee('tpl-prestige.css?v=', false);
+
+        $this->actingAs($admin)->post(route('client.cards.template', $card), ['template_id' => $novaTpl->id]);
+        $this->get('/c/legacy-elite-card')->assertOk()->assertSee('tpl-nova.css?v=', false);
+    }
 }

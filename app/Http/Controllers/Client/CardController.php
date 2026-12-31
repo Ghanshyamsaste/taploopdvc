@@ -177,11 +177,6 @@ class CardController extends ClientBaseController
             'custom_cta_url' => ['nullable', 'string', 'max:500'],
             'profile_photo_position' => ['nullable', 'in:' . implode(',', self::VALID_POSITIONS)],
             'cover_photo_position' => ['nullable', 'in:' . implode(',', self::VALID_POSITIONS)],
-            'primary_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'secondary_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'accent_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'background_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'text_color' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'phone' => ['nullable', 'string', 'max:40'],
             'whatsapp' => ['nullable', 'string', 'max:40'],
             'email' => ['nullable', 'email', 'max:160'],
@@ -314,6 +309,12 @@ class CardController extends ClientBaseController
                 $card->fill($draftData['fields']);
                 $card->template_id = $draftData['template_id'];
                 $card->slug = $draftData['slug'];
+                // Always clear legacy custom-color overrides so each template uses its fixed design system
+                $card->primary_color = null;
+                $card->secondary_color = null;
+                $card->accent_color = null;
+                $card->background_color = null;
+                $card->text_color = null;
                 $card->draft_payload = null;
                 $card->has_unpublished_changes = false;
 
@@ -499,6 +500,12 @@ class CardController extends ClientBaseController
                 }
                 $card->draft_payload = null;
             }
+            // Clear any legacy custom-color overrides on publish
+            $card->primary_color = null;
+            $card->secondary_color = null;
+            $card->accent_color = null;
+            $card->background_color = null;
+            $card->text_color = null;
             $card->has_unpublished_changes = false;
             $card->status = 'PUBLISHED';
             $card->published_at = now();
@@ -525,14 +532,12 @@ class CardController extends ClientBaseController
 
         $template = Template::findOrFail($validated['template_id']);
         $card->template_id = $template->id;
-
-        if (!empty($validated['reset_colors'])) {
-            $card->primary_color = null;
-            $card->secondary_color = null;
-            $card->accent_color = null;
-            $card->background_color = null;
-            $card->text_color = null;
-        }
+        // Always clear legacy custom-color overrides when switching templates
+        $card->primary_color = null;
+        $card->secondary_color = null;
+        $card->accent_color = null;
+        $card->background_color = null;
+        $card->text_color = null;
 
         $card->save();
         $cache->forgetCard($card);
@@ -791,9 +796,7 @@ class CardController extends ClientBaseController
             ? $requestedKey
             : ($draftTplKey ?: ($card->template?->key ?? 'prestige'));
 
-        $palette = $requestedKey && $requestedKey !== $card->template?->key
-            ? (Template::where('key', $templateKey)->value('default_palette') ?? $displayCard->effectivePalette())
-            : $displayCard->effectivePalette();
+        $palette = $displayCard->effectivePalette($templateKey);
 
         return view("templates.{$templateKey}.card", [
             'card' => $displayCard,

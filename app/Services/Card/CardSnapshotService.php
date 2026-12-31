@@ -16,7 +16,6 @@ class CardSnapshotService
         'location_label', 'address', 'google_maps_url',
         'custom_cta_label', 'custom_cta_url',
         'profile_photo_position', 'cover_photo_position',
-        'primary_color', 'secondary_color', 'accent_color', 'background_color', 'text_color',
     ];
 
     public function captureSnapshot(DigitalCard $card): array

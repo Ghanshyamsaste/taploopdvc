@@ -325,24 +325,11 @@ document.querySelectorAll('[data-mirror-pos]').forEach((select) => {
   });
 });
 
-// Dynamic live color & text updates inside preview iframe
+// Dynamic live text updates inside preview iframe (templates use fixed canonical color systems)
 if (previewFrame) {
-  const bindLiveColors = () => {
+  const bindLiveText = () => {
     const doc = previewFrame.contentDocument;
     if (!doc) return;
-    const isPrestige = doc.body.classList.contains('tpl-prestige');
-    const isElite = doc.body.classList.contains('tpl-elite');
-    const prefix = isPrestige ? 'p' : (isElite ? 'e' : 'n');
-
-    document.querySelectorAll('[data-live-var]').forEach((input) => {
-      input.oninput = () => {
-        const key = input.getAttribute('data-live-var');
-        const val = input.value;
-        if (val && /^#[0-9A-Fa-f]{6}$/.test(val)) {
-          doc.documentElement.style.setProperty(`--${prefix}-${key}`, val);
-        }
-      };
-    });
 
     document.querySelectorAll('[data-live-text]').forEach((input) => {
       const selector = input.getAttribute('data-live-text');
@@ -352,7 +339,7 @@ if (previewFrame) {
       };
     });
   };
-  previewFrame.addEventListener('load', bindLiveColors);
+  previewFrame.addEventListener('load', bindLiveText);
 }
 
 // Dedicated Service / Product drag-and-drop WebP uploader (works for BOTH existing & newly added items!)

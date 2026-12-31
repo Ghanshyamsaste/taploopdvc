@@ -1,7 +1,4 @@
 @php
-    $ePrimary = $palette['primary'] ?? '#DFC17D';
-    $eBg = $palette['background'] ?? '#10100F';
-    $eText = $palette['text'] ?? '#D2D2D2';
     $nameParts = preg_split('/\s+/', trim($card->full_name)) ?: [$card->full_name];
     $firstName = array_shift($nameParts);
     $restName = implode(' ', $nameParts);
@@ -10,11 +7,12 @@
     $wa = $card->primaryContact('WHATSAPP');
     $waDigits = $wa ? preg_replace('/\D+/', '', $wa) : null;
     $email = $card->primaryContact('EMAIL');
-    $services = $card->activeServices->take(3);
-    $allServicesCount = $card->activeServices->count();
-    $gallery = $card->galleryMedia->take(3);
-    $socials = $card->activeSocialLinks->take(3);
-    $extraSocials = $card->activeSocialLinks->slice(3);
+    $socials = $card->activeSocialLinks->take(4);
+    $extraSocials = $card->activeSocialLinks->slice(4);
+    $vFonts = @filemtime(public_path('assets/css/fonts.css')) ?: '1';
+    $vBase = @filemtime(public_path('assets/css/card-base.css')) ?: '1';
+    $vTpl = @filemtime(public_path('assets/css/tpl-elite.css')) ?: '1';
+    $vJs = @filemtime(public_path('assets/js/card.js')) ?: '1';
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -25,16 +23,9 @@
     <title>{{ $card->full_name }}{{ $card->designation ? ' — ' . $card->designation : '' }}</title>
     <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($card->bio ?: $card->company_description ?: $card->full_name), 150) }}">
     <link rel="preload" href="/assets/fonts/cormorant-garamond-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/assets/css/fonts.css">
-    <link rel="stylesheet" href="/assets/css/card-base.css">
-    <link rel="stylesheet" href="/assets/css/tpl-elite.css">
-    <style>
-        :root {
-            --e-bg: {{ $eBg }};
-            --e-primary: {{ $ePrimary }};
-            --e-text: {{ $eText }};
-        }
-    </style>
+    <link rel="stylesheet" href="/assets/css/fonts.css?v={{ $vFonts }}">
+    <link rel="stylesheet" href="/assets/css/card-base.css?v={{ $vBase }}">
+    <link rel="stylesheet" href="/assets/css/tpl-elite.css?v={{ $vTpl }}">
 </head>
 <body class="tpl-elite {{ $isPreview ? 'is-preview' : '' }}" data-card-slug="{{ $card->slug }}" data-card-url="{{ $card->publicUrl() }}" data-card-title="{{ $card->full_name }}" data-is-preview="{{ $isPreview ? '1' : '0' }}">
 <div class="card-shell">
@@ -113,27 +104,20 @@
         </nav>
         @endif
 
-        @if($card->sectionEnabled('about') && ($card->company_description || $card->about_photo_path))
+        @if($card->sectionEnabled('about') && $card->company_description)
         <section class="elite-section" id="about">
             <div class="elite-sec-head">
                 <h2 class="elite-sec-title">{{ $card->about_heading ?: 'About My Company' }}</h2>
                 <span class="elite-sec-rule" aria-hidden="true"></span>
             </div>
-            <div class="elite-about-grid" style="{{ !$card->about_photo_path ? 'grid-template-columns:1fr;' : '' }}">
-                @if($card->about_photo_path)
-                    <img src="{{ $card->about_photo_path }}" alt="{{ $card->company_name ?: 'Company' }}" class="elite-about-img" width="260" height="172" loading="lazy">
+            <div class="elite-about-body">
+                <p class="elite-about-text">{{ $card->company_description }}</p>
+                @if($card->about_cta_url || $card->website_url)
+                    <a href="{{ $card->about_cta_url ?: $card->website_url }}" target="_blank" rel="noopener noreferrer" class="elite-learn-more" data-track="website">
+                        <span>{{ $card->about_cta_label ?: 'Learn More' }}</span>
+                        <x-icon name="arrow-right" />
+                    </a>
                 @endif
-                <div>
-                    @if($card->company_description)
-                        <p class="elite-about-text">{{ $card->company_description }}</p>
-                    @endif
-                    @if($card->about_cta_url || $card->website_url)
-                        <a href="{{ $card->about_cta_url ?: $card->website_url }}" target="_blank" rel="noopener noreferrer" class="elite-learn-more" data-track="website">
-                            <span>{{ $card->about_cta_label ?: 'Learn More' }}</span>
-                            <x-icon name="arrow-right" />
-                        </a>
-                    @endif
-                </div>
             </div>
         </section>
         @endif
@@ -161,6 +145,6 @@
 </div>
 
 @include('templates._partials.overlays', ['card' => $card, 'isPreview' => $isPreview])
-<script type="module" src="/assets/js/card.js"></script>
+<script type="module" src="/assets/js/card.js?v={{ $vJs }}"></script>
 </body>
 </html>

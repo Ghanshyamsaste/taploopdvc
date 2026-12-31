@@ -1,8 +1,4 @@
 @php
-    $nPrimary = $palette['primary'] ?? '#1F3DA8';
-    $nBg = $palette['background'] ?? '#EDF1FA';
-    $nHeading = $palette['secondary'] ?? '#10204A';
-    $nText = $palette['text'] ?? '#223057';
     $nameParts = preg_split('/\s+/', trim($card->full_name)) ?: [$card->full_name];
     $firstName = array_shift($nameParts);
     $restName = implode(' ', $nameParts);
@@ -11,11 +7,12 @@
     $wa = $card->primaryContact('WHATSAPP');
     $waDigits = $wa ? preg_replace('/\D+/', '', $wa) : null;
     $email = $card->primaryContact('EMAIL');
-    $gallery = $card->galleryMedia->take(3);
-    $services = $card->activeServices->take(3);
-    $allServicesCount = $card->activeServices->count();
     $socials = $card->activeSocialLinks->take(2);
     $extraSocials = $card->activeSocialLinks->slice(2);
+    $vFonts = @filemtime(public_path('assets/css/fonts.css')) ?: '1';
+    $vBase = @filemtime(public_path('assets/css/card-base.css')) ?: '1';
+    $vTpl = @filemtime(public_path('assets/css/tpl-nova.css')) ?: '1';
+    $vJs = @filemtime(public_path('assets/js/card.js')) ?: '1';
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -26,17 +23,9 @@
     <title>{{ $card->full_name }}{{ $card->designation ? ' — ' . $card->designation : '' }}</title>
     <meta name="description" content="{{ \Illuminate\Support\Str::limit(strip_tags($card->bio ?: $card->company_description ?: $card->full_name), 150) }}">
     <link rel="preload" href="/assets/fonts/plus-jakarta-sans-normal.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/assets/css/fonts.css">
-    <link rel="stylesheet" href="/assets/css/card-base.css">
-    <link rel="stylesheet" href="/assets/css/tpl-nova.css">
-    <style>
-        :root {
-            --n-bg: {{ $nBg }};
-            --n-primary: {{ $nPrimary }};
-            --n-heading: {{ $nHeading }};
-            --n-text: {{ $nText }};
-        }
-    </style>
+    <link rel="stylesheet" href="/assets/css/fonts.css?v={{ $vFonts }}">
+    <link rel="stylesheet" href="/assets/css/card-base.css?v={{ $vBase }}">
+    <link rel="stylesheet" href="/assets/css/tpl-nova.css?v={{ $vTpl }}">
 </head>
 <body class="tpl-nova {{ $isPreview ? 'is-preview' : '' }}" data-card-slug="{{ $card->slug }}" data-card-url="{{ $card->publicUrl() }}" data-card-title="{{ $card->full_name }}" data-is-preview="{{ $isPreview ? '1' : '0' }}">
 <div class="card-shell">
@@ -170,6 +159,6 @@
 </div>
 
 @include('templates._partials.overlays', ['card' => $card, 'isPreview' => $isPreview])
-<script type="module" src="/assets/js/card.js"></script>
+<script type="module" src="/assets/js/card.js?v={{ $vJs }}"></script>
 </body>
 </html>

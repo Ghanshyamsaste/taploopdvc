@@ -240,12 +240,12 @@
                 </div>
             </details>
 
-            {{-- 5. Template Selection & Colors --}}
+            {{-- 5. Select Card Template --}}
             <details class="card accordion" open>
                 <summary class="card-head accordion-head">
                     <div>
-                        <h2 class="card-title">5. Template Selection &amp; Colors</h2>
-                        <p class="card-subtitle">Switch between Prestige, Elite, and Nova anytime — all content is preserved</p>
+                        <h2 class="card-title">5. Select Card Template</h2>
+                        <p class="card-subtitle">Each template uses a fixed, handcrafted design system. Switching preserves all saved content.</p>
                     </div>
                 </summary>
                 <div class="card-pad stack">
@@ -261,26 +261,6 @@
                                 </div>
                             </label>
                         @endforeach
-                    </div>
-
-                    <div class="form-grid-3" style="padding-top:10px;border-top:1px solid var(--border);">
-                        <div class="field">
-                            <label>Accent / Primary Color</label>
-                            <div class="field-color">
-                                <input type="color" name="primary_color" value="{{ $palette['primary'] }}" data-live-var="primary">
-                                <span class="mono muted">{{ $palette['primary'] }}</span>
-                            </div>
-                        </div>
-                        <div class="field">
-                            <label>Background Color</label>
-                            <div class="field-color">
-                                <input type="color" name="background_color" value="{{ $palette['background'] }}" data-live-var="bg">
-                                <span class="mono muted">{{ $palette['background'] }}</span>
-                            </div>
-                        </div>
-                        <div class="field" style="display:flex;align-items:flex-end;">
-                            <button type="submit" form="reset-colors-form" class="btn btn-secondary btn-sm btn-block">Reset Template Colors</button>
-                        </div>
                     </div>
                 </div>
             </details>
@@ -463,8 +443,6 @@
                 @endif
             </div>
         </form>
-
-        <form id="reset-colors-form" action="{{ route('client.cards.reset-colors', $card) }}" method="POST" style="display:none;">@csrf</form>
     </div>
 
     <aside class="editor-preview-col">

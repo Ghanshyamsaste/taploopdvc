@@ -18,7 +18,7 @@ class CardCacheService
 
     public function key(string $slug): string
     {
-        return 'public_card:v2:' . strtolower($slug);
+        return 'public_card:v3:' . strtolower($slug);
     }
 
     public function get(string $slug): ?array

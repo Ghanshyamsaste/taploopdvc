@@ -117,15 +117,57 @@ class DigitalCard extends Model
         return $this->status === 'PUBLISHED' && $this->tenant && $this->tenant->hasActiveSubscription();
     }
 
-    public function effectivePalette(): array
+    public const CANONICAL_PALETTES = [
+        'prestige' => [
+            'primary' => '#B64C17',
+            'secondary' => '#382418',
+            'accent' => '#C9632B',
+            'background' => '#F4EBDE',
+            'surface' => '#EAE0D2',
+            'text' => '#302923',
+        ],
+        'elite' => [
+            'primary' => '#DFC17D',
+            'secondary' => '#1B1B1B',
+            'accent' => '#DFC17D',
+            'background' => '#10100F',
+            'surface' => '#1B1B1B',
+            'text' => '#D2D2D2',
+        ],
+        'nova' => [
+            'primary' => '#1F3DA8',
+            'secondary' => '#10204A',
+            'accent' => '#2343AD',
+            'background' => '#EDF1FA',
+            'surface' => '#DFE6F4',
+            'text' => '#223057',
+        ],
+    ];
+
+    /**
+     * Resolve design tokens strictly from the selected template's canonical palette.
+     * Legacy custom-color columns on digital_cards are intentionally ignored so
+     * switching templates immediately applies the complete template design system.
+     */
+    public function effectivePalette(?string $templateKey = null): array
     {
-        $defaults = $this->template?->default_palette ?? [];
+        $key = $templateKey ?: ($this->template?->key ?? 'prestige');
+        if (!isset(self::CANONICAL_PALETTES[$key])) {
+            $key = 'prestige';
+        }
+
+        $canonical = self::CANONICAL_PALETTES[$key];
+        $defaults = ($templateKey === null && is_array($this->template?->default_palette))
+            ? $this->template->default_palette
+            : [];
+
         return [
-            'primary' => $this->primary_color ?: ($defaults['primary'] ?? '#B64C17'),
-            'secondary' => $this->secondary_color ?: ($defaults['secondary'] ?? '#382418'),
-            'accent' => $this->accent_color ?: ($defaults['accent'] ?? '#B64C17'),
-            'background' => $this->background_color ?: ($defaults['background'] ?? '#F4EBDE'),
-            'text' => $this->text_color ?: ($defaults['text'] ?? '#302923'),
+            'primary' => $defaults['primary'] ?? $canonical['primary'],
+            'secondary' => $defaults['secondary'] ?? $canonical['secondary'],
+            'accent' => $defaults['accent'] ?? $canonical['accent'],
+            'background' => $defaults['background'] ?? $canonical['background'],
+            'surface' => $defaults['surface'] ?? $canonical['surface'],
+            'text' => $defaults['text'] ?? $canonical['text'],
         ];
     }
 

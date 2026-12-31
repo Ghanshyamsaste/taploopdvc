@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') — {{ config('app.name', 'Socialoop') }}</title>
-    <link rel="stylesheet" href="/assets/css/fonts.css">
-    <link rel="stylesheet" href="/assets/css/app.css">
+    <link rel="stylesheet" href="/assets/css/fonts.css?v={{ @filemtime(public_path('assets/css/fonts.css')) ?: '1' }}">
+    <link rel="stylesheet" href="/assets/css/app.css?v={{ @filemtime(public_path('assets/css/app.css')) ?: '1' }}">
     @stack('head')
 </head>
 <body>
@@ -89,7 +89,7 @@
     </div>
 </div>
 
-<script type="module" src="/assets/js/app.js"></script>
+<script type="module" src="/assets/js/app.js?v={{ @filemtime(public_path('assets/js/app.js')) ?: '1' }}"></script>
 @stack('scripts')
 </body>
 </html>
