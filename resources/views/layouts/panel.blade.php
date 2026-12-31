@@ -11,7 +11,9 @@
 </head>
 <body>
 @php
-    $isAdminArea = request()->routeIs('admin.*');
+    // Login is Super Admin-only: always render the Super Admin navigation for Super Admin users,
+    // including when editing a client's card directly (client.cards.edit).
+    $isAdminArea = auth()->user()?->isSuperAdmin() || request()->routeIs('admin.*');
 @endphp
 <div class="panel-layout">
     <div class="panel-backdrop" id="panel-backdrop"></div>

@@ -23,7 +23,14 @@ class CardController extends Controller
     {
         $templates = Template::query()->where('is_active', true)->orderBy('sort_order')->get();
         $plans = Plan::query()->where('is_active', true)->orderBy('sort_order')->get();
-        return view('public.home', compact('templates', 'plans'));
+        $demoCards = DigitalCard::query()
+            ->with('template')
+            ->where('status', 'PUBLISHED')
+            ->whereIn('slug', ['aarav-mehta', 'aarav-mehta-elite', 'aarav-mehta-nova'])
+            ->get()
+            ->keyBy(fn (DigitalCard $c) => $c->template?->key);
+
+        return view('public.home', compact('templates', 'plans', 'demoCards'));
     }
 
     public function show(string $slug, CardCacheService $cache, AnalyticsService $analytics): View|Response

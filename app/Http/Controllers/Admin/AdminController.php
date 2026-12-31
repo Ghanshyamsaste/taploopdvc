@@ -578,7 +578,14 @@ class AdminController extends Controller
     public function templates(): View
     {
         $templates = Template::withCount('cards')->orderBy('sort_order')->get();
-        return view('admin.templates.index', compact('templates'));
+        $demoCards = DigitalCard::query()
+            ->with('template')
+            ->where('status', 'PUBLISHED')
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (DigitalCard $c) => $c->template?->key)
+            ->map(fn ($group) => $group->first());
+        return view('admin.templates.index', compact('templates', 'demoCards'));
     }
 
     public function toggleTemplate(Template $template): RedirectResponse

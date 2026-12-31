@@ -655,4 +655,68 @@ class TapLoopPlatformTest extends TestCase
         // Cross-tenant isolation stays enforced
         $this->actingAs($otherUser)->get(route('client.cards.edit', $card))->assertForbidden();
     }
+
+    public function test_showcase_seeder_idempotency_and_super_admin_full_routes(): void
+    {
+        // Run ShowcaseDemoSeeder twice (production-safe, idempotent, zero passwords)
+        $this->seed(\Database\Seeders\ShowcaseDemoSeeder::class);
+        $this->seed(\Database\Seeders\ShowcaseDemoSeeder::class);
+
+        $this->assertEquals(3, DigitalCard::whereIn('slug', ['aarav-mehta', 'aarav-mehta-elite', 'aarav-mehta-nova'])->count());
+        $this->assertEquals(3, SmartLink::whereIn('code', ['AX82K5Q', 'GR74M9P', 'IG39N2V'])->count());
+
+        // Demo owner cannot log in
+        $this->post('/login', ['email' => 'showcase@taploop.example', 'password' => 'anything'])
+            ->assertRedirect()
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Editing a showcase card must NOT be overwritten when re-running ShowcaseDemoSeeder
+        $prestige = DigitalCard::where('slug', 'aarav-mehta')->firstOrFail();
+        $prestige->update(['full_name' => 'Aarav Mehta Edited']);
+        $this->seed(\Database\Seeders\ShowcaseDemoSeeder::class);
+        $this->assertEquals('Aarav Mehta Edited', $prestige->fresh()->full_name);
+
+        // Home page dynamically links to all 3 live showcase cards & all return 200
+        $home = $this->get('/')->assertOk();
+        foreach (['aarav-mehta', 'aarav-mehta-elite', 'aarav-mehta-nova'] as $slug) {
+            $home->assertSee('/c/' . $slug, false);
+            $this->get('/c/' . $slug)->assertOk();
+        }
+        foreach (['AX82K5Q', 'GR74M9P', 'IG39N2V'] as $code) {
+            $this->get('/t/' . $code)->assertStatus(302);
+        }
+
+        // Fresh Super Admin with NO tenant can access ALL admin routes, including /admin/clients/onboard
+        $admin = $this->makeAdmin();
+        $this->actingAs($admin);
+        foreach ([
+            route('admin.dashboard'),
+            route('admin.clients.index'),
+            route('admin.clients.onboard'),
+            route('admin.cards.index'),
+            route('admin.nfc.index'),
+            route('admin.smart-links.index'),
+            route('admin.templates.index'),
+            route('admin.subscriptions.index'),
+            route('admin.enquiries.index'),
+            route('admin.analytics.index'),
+            route('admin.settings.index'),
+            route('admin.audit-logs.index'),
+        ] as $url) {
+            $this->get($url)->assertOk();
+        }
+
+        // Editing a client card as Super Admin MUST keep the Super Admin sidebar (never Client Workspace!)
+        $editRes = $this->get(route('client.cards.edit', $prestige))->assertOk();
+        $editRes->assertSee('Platform Admin');
+        $editRes->assertDontSee('Client Workspace');
+
+        // Deleting a card as Super Admin redirects to admin.cards.index (NOT 403 client.cards.index)
+        $this->delete(route('client.cards.destroy', $prestige))
+            ->assertRedirect(route('admin.cards.index'));
+
+        // Non-numeric /admin/clients/not-a-number returns 404 cleanly (whereNumber enforced)
+        $this->get('/admin/clients/not-a-number')->assertNotFound();
+    }
 }

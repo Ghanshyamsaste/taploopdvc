@@ -32,7 +32,9 @@
                     <td><span class="badge badge-accent">{{ $l->destination_type }}</span></td>
                     <td>{{ number_format($l->click_count_total) }}</td>
                     <td><span class="badge {{ $l->is_active ? 'badge-ok' : 'badge-err' }}">{{ $l->is_active ? 'ACTIVE' : 'DISABLED' }}</span></td>
-                    <td style="text-align:right;">
+                    <td style="text-align:right;white-space:nowrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ $l->publicUrl() }}">Copy</button>
+                        <a href="{{ route('public.smart-link.qr', ['code' => $l->code, 'format' => 'png', 'download' => 1]) }}" class="btn btn-secondary btn-sm">QR PNG</a>
                         <form action="{{ route('admin.smart-links.toggle', $l) }}" method="POST" style="display:inline;">
                             @csrf @method('PATCH')
                             <button type="submit" class="btn btn-secondary btn-sm">{{ $l->is_active ? 'Disable' : 'Enable' }}</button>

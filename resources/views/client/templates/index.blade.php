@@ -11,7 +11,7 @@
         <div class="row">
             @if($cards->count() > 1)
                 <form method="GET" action="{{ route('client.templates.index') }}">
-                    <select name="card_id" onchange="this.form.submit()" style="padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;">
+                    <select name="card_id" data-autosubmit="1" style="padding:6px 10px;border:1px solid var(--border-strong);border-radius:8px;">
                         @foreach($cards as $c)
                             <option value="{{ $c->id }}" @selected($c->id === $activeCard->id)>{{ $c->full_name }}</option>
                         @endforeach

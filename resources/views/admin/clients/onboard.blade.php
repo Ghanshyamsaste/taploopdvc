@@ -24,7 +24,6 @@
             <div class="field"><label>Company / Business Name *</label><input type="text" name="business_name" value="{{ old('business_name') }}" required placeholder="Mehta Growth Advisory"></div>
             <div class="field"><label>Phone Number *</label><input type="tel" name="phone" value="{{ old('phone') }}" required placeholder="+91 98201 23456"></div>
             <div class="field"><label>Email Address *</label><input type="email" name="email" value="{{ old('email') }}" required placeholder="client@business.com"></div>
-            <div class="field"><label>Client Login Password <span class="muted">(optional)</span></label><input type="password" name="login_password" minlength="8" placeholder="Leave blank to auto-generate"></div>
             <div class="field">
                 <label>Plan</label>
                 <select name="plan_id">

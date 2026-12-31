@@ -588,3 +588,18 @@ document.addEventListener('click', (e) => {
   const rm = e.target.closest('.remove-row');
   if (rm) rm.closest('.service-row, .social-row')?.remove();
 });
+
+// CSP-safe confirmation prompts and auto-submit controls (replaces inline onsubmit/onchange)
+document.addEventListener('submit', (e) => {
+  const msg = e.target?.dataset?.confirm;
+  if (msg && !window.confirm(msg)) {
+    e.preventDefault();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el?.dataset?.autosubmit && el.form) {
+    el.form.submit();
+  }
+});

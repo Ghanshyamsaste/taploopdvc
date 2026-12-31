@@ -53,7 +53,7 @@ Route::middleware('guest')->group(function () {
 });
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Client Dashboard
+// Client / Card Editor Routes (Super Admin manages all client cards directly)
 Route::middleware(['auth', 'role:CLIENT_ADMIN,SUPER_ADMIN'])
     ->prefix('client')
     ->name('client.')
@@ -61,26 +61,26 @@ Route::middleware(['auth', 'role:CLIENT_ADMIN,SUPER_ADMIN'])
         Route::get('/', [ClientDashboardController::class, 'index'])->name('dashboard');
         Route::get('/cards', [ClientCardController::class, 'index'])->name('cards.index');
         Route::post('/cards', [ClientCardController::class, 'store'])->name('cards.store');
-        Route::get('/cards/{card}/edit', [ClientCardController::class, 'edit'])->name('cards.edit');
-        Route::put('/cards/{card}', [ClientCardController::class, 'update'])->name('cards.update');
-        Route::post('/cards/{card}/publish', [ClientCardController::class, 'publish'])->name('cards.publish');
-        Route::post('/cards/{card}/template', [ClientCardController::class, 'switchTemplate'])->name('cards.template');
-        Route::post('/cards/{card}/reset-colors', [ClientCardController::class, 'resetColors'])->name('cards.reset-colors');
-        Route::post('/cards/{card}/media', [ClientCardController::class, 'uploadMedia'])->name('cards.media.upload');
-        Route::delete('/cards/{card}/media-slot', [ClientCardController::class, 'removeMediaSlot'])->name('cards.media.remove-slot');
-        Route::delete('/cards/{card}/media/{media}', [ClientCardController::class, 'deleteMedia'])->name('cards.media.delete');
-        Route::get('/cards/{card}/preview', [ClientCardController::class, 'preview'])->name('cards.preview');
-        Route::delete('/cards/{card}', [ClientCardController::class, 'destroy'])->name('cards.destroy');
+        Route::get('/cards/{card}/edit', [ClientCardController::class, 'edit'])->whereNumber('card')->name('cards.edit');
+        Route::put('/cards/{card}', [ClientCardController::class, 'update'])->whereNumber('card')->name('cards.update');
+        Route::post('/cards/{card}/publish', [ClientCardController::class, 'publish'])->whereNumber('card')->name('cards.publish');
+        Route::post('/cards/{card}/template', [ClientCardController::class, 'switchTemplate'])->whereNumber('card')->name('cards.template');
+        Route::post('/cards/{card}/reset-colors', [ClientCardController::class, 'resetColors'])->whereNumber('card')->name('cards.reset-colors');
+        Route::post('/cards/{card}/media', [ClientCardController::class, 'uploadMedia'])->whereNumber('card')->name('cards.media.upload');
+        Route::delete('/cards/{card}/media-slot', [ClientCardController::class, 'removeMediaSlot'])->whereNumber('card')->name('cards.media.remove-slot');
+        Route::delete('/cards/{card}/media/{media}', [ClientCardController::class, 'deleteMedia'])->whereNumber(['card', 'media'])->name('cards.media.delete');
+        Route::get('/cards/{card}/preview', [ClientCardController::class, 'preview'])->whereNumber('card')->name('cards.preview');
+        Route::delete('/cards/{card}', [ClientCardController::class, 'destroy'])->whereNumber('card')->name('cards.destroy');
 
         Route::get('/templates', [ClientCardController::class, 'templates'])->name('templates.index');
         Route::get('/smart-links', [ClientWorkspaceController::class, 'smartLinks'])->name('smart-links.index');
         Route::post('/smart-links', [ClientWorkspaceController::class, 'storeSmartLink'])->name('smart-links.store');
-        Route::put('/smart-links/{smartLink}', [ClientWorkspaceController::class, 'updateSmartLink'])->name('smart-links.update');
+        Route::put('/smart-links/{smartLink}', [ClientWorkspaceController::class, 'updateSmartLink'])->whereNumber('smartLink')->name('smart-links.update');
         Route::get('/nfc-devices', [ClientWorkspaceController::class, 'nfcDevices'])->name('nfc.index');
         Route::get('/qr-codes', [ClientWorkspaceController::class, 'qrCodes'])->name('qr.index');
         Route::get('/analytics', [ClientWorkspaceController::class, 'analytics'])->name('analytics.index');
         Route::get('/enquiries', [ClientWorkspaceController::class, 'enquiries'])->name('enquiries.index');
-        Route::patch('/enquiries/{enquiry}', [ClientWorkspaceController::class, 'updateEnquiryStatus'])->name('enquiries.update');
+        Route::patch('/enquiries/{enquiry}', [ClientWorkspaceController::class, 'updateEnquiryStatus'])->whereNumber('enquiry')->name('enquiries.update');
         Route::get('/subscription', [ClientWorkspaceController::class, 'subscription'])->name('subscription.index');
         Route::get('/settings', [ClientWorkspaceController::class, 'settings'])->name('settings.index');
         Route::put('/settings', [ClientWorkspaceController::class, 'updateSettings'])->name('settings.update');
@@ -95,32 +95,32 @@ Route::middleware(['auth', 'role:SUPER_ADMIN'])
         Route::get('/clients', [AdminController::class, 'clients'])->name('clients.index');
         Route::get('/clients/onboard', [AdminController::class, 'showOnboarding'])->name('clients.onboard');
         Route::post('/clients/onboard', [AdminController::class, 'storeOnboarding'])->name('clients.onboard.store');
-        Route::get('/clients/{tenant}', [AdminController::class, 'showClient'])->name('clients.show');
-        Route::get('/clients/{tenant}/edit', [AdminController::class, 'editClient'])->name('clients.edit');
-        Route::put('/clients/{tenant}', [AdminController::class, 'updateClient'])->name('clients.update');
-        Route::post('/clients/{tenant}/create-card', [AdminController::class, 'createCardForClient'])->name('clients.create-card');
-        Route::patch('/clients/{tenant}/status', [AdminController::class, 'toggleClientStatus'])->name('clients.status');
+        Route::get('/clients/{tenant}', [AdminController::class, 'showClient'])->whereNumber('tenant')->name('clients.show');
+        Route::get('/clients/{tenant}/edit', [AdminController::class, 'editClient'])->whereNumber('tenant')->name('clients.edit');
+        Route::put('/clients/{tenant}', [AdminController::class, 'updateClient'])->whereNumber('tenant')->name('clients.update');
+        Route::post('/clients/{tenant}/create-card', [AdminController::class, 'createCardForClient'])->whereNumber('tenant')->name('clients.create-card');
+        Route::patch('/clients/{tenant}/status', [AdminController::class, 'toggleClientStatus'])->whereNumber('tenant')->name('clients.status');
 
         Route::get('/cards', [AdminController::class, 'cards'])->name('cards.index');
-        Route::patch('/cards/{card}/status', [AdminController::class, 'toggleCardStatus'])->name('cards.status');
+        Route::patch('/cards/{card}/status', [AdminController::class, 'toggleCardStatus'])->whereNumber('card')->name('cards.status');
 
         Route::get('/nfc-devices', [AdminController::class, 'nfcDevices'])->name('nfc.index');
         Route::post('/nfc-devices', [AdminController::class, 'storeNfcDevice'])->name('nfc.store');
-        Route::put('/nfc-devices/{device}', [AdminController::class, 'updateNfcDevice'])->name('nfc.update');
+        Route::put('/nfc-devices/{device}', [AdminController::class, 'updateNfcDevice'])->whereNumber('device')->name('nfc.update');
 
         Route::get('/smart-links', [AdminController::class, 'smartLinks'])->name('smart-links.index');
         Route::post('/smart-links', [AdminController::class, 'storeSmartLink'])->name('smart-links.store');
-        Route::patch('/smart-links/{smartLink}/toggle', [AdminController::class, 'toggleSmartLink'])->name('smart-links.toggle');
+        Route::patch('/smart-links/{smartLink}/toggle', [AdminController::class, 'toggleSmartLink'])->whereNumber('smartLink')->name('smart-links.toggle');
 
         Route::get('/templates', [AdminController::class, 'templates'])->name('templates.index');
-        Route::patch('/templates/{template}/toggle', [AdminController::class, 'toggleTemplate'])->name('templates.toggle');
+        Route::patch('/templates/{template}/toggle', [AdminController::class, 'toggleTemplate'])->whereNumber('template')->name('templates.toggle');
 
         Route::get('/subscriptions', [AdminController::class, 'subscriptions'])->name('subscriptions.index');
         Route::post('/subscriptions', [AdminController::class, 'storeSubscription'])->name('subscriptions.store');
         Route::post('/plans', [AdminController::class, 'storePlan'])->name('plans.store');
 
         Route::get('/enquiries', [AdminController::class, 'enquiries'])->name('enquiries.index');
-        Route::patch('/enquiries/{enquiry}', [AdminController::class, 'updateEnquiry'])->name('enquiries.update');
+        Route::patch('/enquiries/{enquiry}', [AdminController::class, 'updateEnquiry'])->whereNumber('enquiry')->name('enquiries.update');
         Route::get('/analytics', [AdminController::class, 'analytics'])->name('analytics.index');
         Route::get('/settings', [AdminController::class, 'settings'])->name('settings.index');
         Route::put('/settings', [AdminController::class, 'updateSettings'])->name('settings.update');

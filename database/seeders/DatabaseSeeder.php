@@ -8,7 +8,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(CoreCatalogSeeder::class);
+        $this->call([
+            CoreCatalogSeeder::class,
+            ShowcaseDemoSeeder::class,
+        ]);
 
         if (!app()->isProduction()) {
             $this->call(DemoSeeder::class);

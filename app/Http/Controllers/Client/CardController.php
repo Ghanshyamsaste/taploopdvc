@@ -802,7 +802,7 @@ class CardController extends ClientBaseController
         ]);
     }
 
-    public function destroy(DigitalCard $card, CardCacheService $cache): RedirectResponse
+    public function destroy(Request $request, DigitalCard $card, CardCacheService $cache): RedirectResponse
     {
         Gate::authorize('delete', $card);
         $slug = $card->slug;
@@ -810,7 +810,9 @@ class CardController extends ClientBaseController
         $cache->forget($slug);
         AuditLog::record('card.deleted', $card, $card->tenant_id);
 
-        return redirect()->route('client.cards.index')->with('status', 'Digital card removed.');
+        return redirect()
+            ->route($request->user()?->isSuperAdmin() ? 'admin.cards.index' : 'client.cards.index')
+            ->with('status', 'Digital card removed.');
     }
 
     private function uniqueSlug(string $name): string

@@ -31,9 +31,18 @@
         <h1 class="lp-h1">One tap opens your brand, contact, and reviews.</h1>
         <p class="lp-lead">Sell and manage digital visiting cards, matte NFC cards, Google Review stands, Instagram tags, and dynamic QR smart links from one fast, lightweight platform.</p>
         <div class="row" style="justify-content:center;">
-            <a href="{{ url('/c/aarav-mehta') }}" class="btn btn-primary">Explore Prestige Card</a>
-            <a href="{{ url('/c/aarav-mehta-elite') }}" class="btn btn-secondary">Elite Preview</a>
-            <a href="{{ url('/c/aarav-mehta-nova') }}" class="btn btn-secondary">Nova Preview</a>
+            @if(isset($demoCards['prestige']))
+                <a href="{{ route('public.card', ['slug' => $demoCards['prestige']->slug]) }}" class="btn btn-primary">Explore Prestige Card</a>
+            @endif
+            @if(isset($demoCards['elite']))
+                <a href="{{ route('public.card', ['slug' => $demoCards['elite']->slug]) }}" class="btn btn-secondary">Elite Preview</a>
+            @endif
+            @if(isset($demoCards['nova']))
+                <a href="{{ route('public.card', ['slug' => $demoCards['nova']->slug]) }}" class="btn btn-secondary">Nova Preview</a>
+            @endif
+            @if($demoCards->isEmpty())
+                <a href="{{ route('login') }}" class="btn btn-primary">Super Admin Portal</a>
+            @endif
         </div>
     </section>
 
@@ -44,21 +53,24 @@
         </div>
         <div class="lp-showcase">
             @php
-                $demoLinks = [
-                    'prestige' => ['/c/aarav-mehta', 'Warm cream editorial serif'],
-                    'elite' => ['/c/aarav-mehta-elite', 'Dark luxury executive'],
-                    'nova' => ['/c/aarav-mehta-nova', 'Modern royal blue & navy'],
+                $templateTaglines = [
+                    'prestige' => 'Warm cream editorial serif',
+                    'elite' => 'Dark luxury executive',
+                    'nova' => 'Modern royal blue & navy',
                 ];
             @endphp
             @foreach($templates as $tpl)
+                @php $sampleCard = $demoCards->get($tpl->key); @endphp
                 <div class="lp-frame-preview">
                     <img src="{{ $tpl->preview_image }}" alt="{{ $tpl->name }} template preview" width="360" height="290" loading="lazy">
                     <div class="lp-frame-meta">
                         <div>
                             <div style="font-weight:700;font-size:15px;">{{ $tpl->name }}</div>
-                            <div class="muted" style="font-size:12px;">{{ $demoLinks[$tpl->key][1] ?? 'Mobile-first editorial' }}</div>
+                            <div class="muted" style="font-size:12px;">{{ $templateTaglines[$tpl->key] ?? 'Mobile-first editorial' }}</div>
                         </div>
-                        <a href="{{ url($demoLinks[$tpl->key][0] ?? '/c/aarav-mehta') }}" class="btn btn-secondary btn-sm">View Live →</a>
+                        @if($sampleCard)
+                            <a href="{{ route('public.card', ['slug' => $sampleCard->slug]) }}" class="btn btn-secondary btn-sm">View Live →</a>
+                        @endif
                     </div>
                 </div>
             @endforeach

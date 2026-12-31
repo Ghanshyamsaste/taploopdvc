@@ -24,10 +24,18 @@
                     <td><span class="badge {{ $c->status === 'PUBLISHED' ? 'badge-ok' : 'badge-warn' }}">{{ $c->status }}</span></td>
                     <td style="text-align:right;white-space:nowrap;">
                         <a href="{{ route('client.cards.edit', $c) }}" class="btn btn-primary btn-sm">Edit Card</a>
-                        <a href="{{ $c->publicUrl() }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">View Live</a>
+                        @if($c->status === 'PUBLISHED')
+                            <a href="{{ $c->publicUrl() }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">View Live</a>
+                        @endif
+                        <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ $c->publicUrl() }}">Copy Link</button>
+                        <a href="{{ route('public.card.qr', ['slug' => $c->slug, 'format' => 'png', 'download' => 1]) }}" class="btn btn-secondary btn-sm">QR PNG</a>
                         <form action="{{ route('admin.cards.status', $c) }}" method="POST" style="display:inline;">
                             @csrf @method('PATCH')
                             <button type="submit" class="btn btn-secondary btn-sm">{{ $c->status === 'PUBLISHED' ? 'Disable' : 'Enable' }}</button>
+                        </form>
+                        <form action="{{ route('client.cards.destroy', $c) }}" method="POST" style="display:inline;" data-confirm="Delete this visiting card?">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                         </form>
                     </td>
                 </tr>
