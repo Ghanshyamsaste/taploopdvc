@@ -5,7 +5,7 @@
     $initials = mb_strtoupper(mb_substr($firstName, 0, 1) . mb_substr($restName ?: ' ', 0, 1));
     $phone = $card->primaryContact('PHONE');
     $wa = $card->primaryContact('WHATSAPP');
-    $waDigits = $wa ? preg_replace('/\D+/', '', $wa) : null;
+    $waUrl = \App\Services\SmartLink\SmartLinkResolver::buildWhatsAppUrl($wa);
     $email = $card->primaryContact('EMAIL');
     $socials = $card->activeSocialLinks->take(3);
     $extraSocials = $card->activeSocialLinks->slice(3);
@@ -88,7 +88,7 @@
             </a>
         </div>
 
-        @if($card->sectionEnabled('actions') && ($phone || $waDigits || $email))
+        @if($card->sectionEnabled('actions') && ($phone || $waUrl || $email))
         <nav class="prestige-actions" aria-label="Primary actions">
             @if($phone)
                 <a href="tel:{{ preg_replace('/[^\d+]/', '', $phone) }}" class="prestige-action tap-target" data-track="call">
@@ -96,8 +96,8 @@
                     <span>Call</span>
                 </a>
             @endif
-            @if($waDigits)
-                <a href="https://wa.me/{{ $waDigits }}" target="_blank" rel="noopener noreferrer" class="prestige-action tap-target" data-track="whatsapp">
+            @if($waUrl)
+                <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer" class="prestige-action tap-target" data-track="whatsapp">
                     <x-icon name="whatsapp" />
                     <span>WhatsApp</span>
                 </a>

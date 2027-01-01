@@ -125,18 +125,135 @@ class SmartLinkResolver
         };
     }
 
-    public function resolveWhatsAppUrl(string $raw): ?string
+    /**
+     * Normalize a WhatsApp phone number to E.164 digits (without leading +) for https://wa.me/{digits}.
+     *
+     * Indian formats -> 91XXXXXXXXXX (never duplicates 91):
+     *   - 10-digit mobile starting with 6-9 (e.g. 9820123456)
+     *   - Leading domestic 0 + 10 digits (e.g. 09820123456)
+     *   - +91 / 91 / 0091 + 10 digits (with or without spaces, hyphens, brackets, dots)
+     *   - Accidental 910 + 10 digits
+     *
+     * Explicit international numbers (+CC... or 00CC... or 11-15 digits) are preserved.
+     * Invalid or incomplete numbers return null.
+     */
+    public static function normalizeWhatsAppNumber(?string $raw): ?string
     {
-        if (str_starts_with(strtolower($raw), 'https://wa.me/') || str_starts_with(strtolower($raw), 'https://api.whatsapp.com/')) {
-            return $this->validateSafeUrl($raw);
-        }
-
-        $digits = preg_replace('/\D+/', '', $raw);
-        if (strlen($digits) < 7 || strlen($digits) > 15) {
+        if ($raw === null) {
             return null;
         }
 
-        return "https://wa.me/{$digits}";
+        $trimmed = trim($raw);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        // Reject letters or unexpected symbols other than digits, leading +, spaces, hyphens, brackets, dots
+        if (!preg_match('/^\+?[\d\s\-\(\)\.]+$/', $trimmed)) {
+            return null;
+        }
+
+        $hasPlus = str_starts_with($trimmed, '+');
+        $digits = preg_replace('/\D+/', '', $trimmed) ?? '';
+        if ($digits === '') {
+            return null;
+        }
+
+        // International 00 prefix (e.g. 0091..., 0044...)
+        $isExplicitIntl = $hasPlus;
+        if (!$hasPlus && str_starts_with($digits, '00') && strlen($digits) > 4) {
+            $digits = substr($digits, 2);
+            $isExplicitIntl = true;
+        }
+
+        // Indian numbers explicitly prefixed with +91 or 0091
+        if (str_starts_with($digits, '91')) {
+            // Strip accidental domestic trunk 0 immediately after 91 (e.g. +91 09820123456)
+            if (strlen($digits) === 13 && $digits[2] === '0' && preg_match('/^[6-9]/', $digits[3])) {
+                return '91' . substr($digits, 3);
+            }
+            if (strlen($digits) === 12 && preg_match('/^91[6-9]\d{9}$/', $digits)) {
+                return $digits;
+            }
+            // Reject malformed Indian numbers (wrong length or invalid mobile prefix or doubled 91)
+            return null;
+        }
+
+        // Explicit international number from another country (+CC... or 00CC...)
+        if ($isExplicitIntl) {
+            if (strlen($digits) >= 8 && strlen($digits) <= 15 && $digits[0] !== '0') {
+                return $digits;
+            }
+            return null;
+        }
+
+        // Domestic Indian 11-digit number with leading 0 (e.g. 09820123456)
+        if (strlen($digits) === 11 && $digits[0] === '0' && preg_match('/^0[6-9]\d{9}$/', $digits)) {
+            return '91' . substr($digits, 1);
+        }
+
+        // Domestic Indian 10-digit mobile number (e.g. 8080808080, 98201 23456)
+        if (strlen($digits) === 10) {
+            return preg_match('/^[6-9]\d{9}$/', $digits) ? '91' . $digits : null;
+        }
+
+        // Other 11-15 digit international numbers entered without + (e.g. 447911123456, 14155550199)
+        if (strlen($digits) >= 11 && strlen($digits) <= 15 && $digits[0] !== '0') {
+            return $digits;
+        }
+
+        return null;
+    }
+
+    /**
+     * Build a direct WhatsApp chat URL with properly RFC-3986 encoded pre-filled text.
+     */
+    public static function buildWhatsAppUrl(?string $raw, ?string $message = null): ?string
+    {
+        $normalized = self::normalizeWhatsAppNumber($raw);
+        if (!$normalized) {
+            return null;
+        }
+
+        $url = 'https://wa.me/' . $normalized;
+        if ($message !== null && $message !== '') {
+            $url .= '?text=' . rawurlencode($message);
+        }
+
+        return $url;
+    }
+
+    public function resolveWhatsAppUrl(string $raw): ?string
+    {
+        $trimmed = trim($raw);
+        $lower = strtolower($trimmed);
+
+        if (str_starts_with($lower, 'https://wa.me/') || str_starts_with($lower, 'https://api.whatsapp.com/')) {
+            $safe = $this->validateSafeUrl($trimmed);
+            if (!$safe) {
+                return null;
+            }
+            $parts = parse_url($safe);
+            $host = strtolower((string) ($parts['host'] ?? ''));
+            $queryParams = [];
+            if (!empty($parts['query'])) {
+                parse_str($parts['query'], $queryParams);
+            }
+            $text = isset($queryParams['text']) && is_string($queryParams['text']) ? $queryParams['text'] : null;
+
+            if ($host === 'wa.me') {
+                $pathDigits = ltrim((string) ($parts['path'] ?? ''), '/');
+                if ($pathDigits !== '') {
+                    return self::buildWhatsAppUrl($pathDigits, $text);
+                }
+            } elseif ($host === 'api.whatsapp.com' && !empty($queryParams['phone']) && is_string($queryParams['phone'])) {
+                return self::buildWhatsAppUrl($queryParams['phone'], $text);
+            }
+
+            return null;
+        }
+
+        return self::buildWhatsAppUrl($trimmed);
     }
 
     private function resolveDigitalCardUrl(SmartLink $link): ?string

@@ -61,8 +61,8 @@
                     @if($enq->phone)
                         <a href="tel:{{ preg_replace('/[^\d+]/', '', $enq->phone) }}" class="btn btn-secondary btn-sm">Call</a>
                     @endif
-                    @if($waDigits)
-                        <a href="https://wa.me/{{ $waDigits }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">WhatsApp</a>
+                    @if($waUrl = \App\Services\SmartLink\SmartLinkResolver::buildWhatsAppUrl($enq->phone))
+                        <a href="{{ $waUrl }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">WhatsApp</a>
                     @endif
                     @if($enq->email)
                         <a href="mailto:{{ $enq->email }}" class="btn btn-secondary btn-sm">Email</a>

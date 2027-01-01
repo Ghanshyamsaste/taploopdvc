@@ -786,4 +786,104 @@ class TapLoopPlatformTest extends TestCase
         $this->actingAs($admin)->post(route('client.cards.template', $card), ['template_id' => $novaTpl->id]);
         $this->get('/c/legacy-elite-card')->assertOk()->assertSee('tpl-nova.css?v=', false);
     }
+
+    public function test_whatsapp_number_normalization_and_enquiry_links_all_templates(): void
+    {
+        $resolver = \App\Services\SmartLink\SmartLinkResolver::class;
+
+        // Valid Indian formats -> ALWAYS 91XXXXXXXXXX (never duplicated!)
+        $indianFormats = [
+            '8080808080' => '918080808080',
+            '98201 23456' => '919820123456',
+            '(982) 012-3456' => '919820123456',
+            '+91 98201-23456' => '919820123456',
+            '+919820123456' => '919820123456',
+            '919820123456' => '919820123456',
+            '0091 98201 23456' => '919820123456',
+            '09820123456' => '919820123456',
+            '+91 09820123456' => '919820123456',
+            '9109820123456' => '919820123456',
+        ];
+        foreach ($indianFormats as $input => $expected) {
+            $this->assertSame($expected, $resolver::normalizeWhatsAppNumber($input), "Failed Indian format: $input");
+        }
+
+        // Valid international numbers preserved
+        $this->assertSame('14155550199', $resolver::normalizeWhatsAppNumber('+1 (415) 555-0199'));
+        $this->assertSame('447911123456', $resolver::normalizeWhatsAppNumber('+44 7911 123456'));
+        $this->assertSame('971501234567', $resolver::normalizeWhatsAppNumber('00971 50 123 4567'));
+
+        // Invalid numbers rejected
+        foreach (['', '12345', '5123456789', '+91 982012345', '91919820123456', 'abc9820123456', '0000000000'] as $bad) {
+            $this->assertNull($resolver::normalizeWhatsAppNumber($bad), "Expected invalid: $bad");
+        }
+
+        // Test existing card with legacy 10-digit WhatsApp number across ALL 3 templates
+        [$tenant] = $this->makeClient('wa-legacy', 'wa-legacy@test.local');
+        $card = $this->makeCard($tenant, 'prestige', 'wa-test-card', 'PUBLISHED');
+        $card->contacts()->where('type', 'WHATSAPP')->delete();
+        \App\Models\CardContact::create([
+            'digital_card_id' => $card->id,
+            'tenant_id' => $tenant->id,
+            'type' => 'WHATSAPP',
+            'label' => 'WhatsApp',
+            'value' => '8080808080',
+            'is_primary' => true,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+        $srv = \App\Models\CardService::create([
+            'digital_card_id' => $card->id,
+            'tenant_id' => $tenant->id,
+            'item_type' => 'product',
+            'title' => 'POS Terminal',
+            'description' => 'Fast billing.',
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        foreach (['prestige', 'elite', 'nova'] as $tplKey) {
+            $tpl = Template::where('key', $tplKey)->firstOrFail();
+            $card->update(['template_id' => $tpl->id]);
+            app(\App\Services\Card\CardCacheService::class)->forgetCard($card);
+
+            $html = $this->get('/c/wa-test-card')->assertOk();
+            $html->assertSee('https://wa.me/918080808080', false);
+            $html->assertDontSee('https://wa.me/8080808080', false);
+            $html->assertDontSee('Priya Nair');
+            $html->assertSee('placeholder="Enter your full name"', false);
+            $html->assertSee('placeholder="Enter your mobile number"', false);
+            $html->assertSee('placeholder="Enter your email address"', false);
+            $html->assertSee('placeholder="Tell us about your requirement..."', false);
+        }
+
+        // Enquiry uses recipient normalized 918080808080 (NOT visitor phone!), includes card URL & no double-encoding
+        $enq = $this->postJson('/c/wa-test-card/enquiry', [
+            'name' => 'Rahul Sharma',
+            'phone' => '09876543210',
+            'email' => 'rahul@example.test',
+            'service_id' => $srv->id,
+            'channel' => 'whatsapp',
+            'message' => 'Need 2 units for our cafe.',
+        ])->assertOk()->assertJson(['ok' => true, 'channel' => 'whatsapp']);
+
+        $url = $enq->json('redirect_url');
+        $this->assertStringStartsWith('https://wa.me/918080808080?text=', $url);
+        $decoded = rawurldecode(explode('?text=', $url, 2)[1]);
+        $this->assertStringContainsString('Rahul Sharma', $decoded);
+        $this->assertStringContainsString('+919876543210', $decoded);
+        $this->assertStringContainsString('rahul@example.test', $decoded);
+        $this->assertStringContainsString('POS Terminal', $decoded);
+        $this->assertStringContainsString('Need 2 units for our cafe.', $decoded);
+        $this->assertStringContainsString('/c/wa-test-card', $decoded);
+        $this->assertDatabaseMissing('enquiries', ['name' => 'Rahul Sharma']);
+
+        // Invalid visitor mobile number returns clear 422 validation error
+        $this->postJson('/c/wa-test-card/enquiry', [
+            'name' => 'Bad Phone',
+            'phone' => '12345',
+            'channel' => 'whatsapp',
+            'message' => 'Hello world test.',
+        ])->assertStatus(422);
+    }
 }

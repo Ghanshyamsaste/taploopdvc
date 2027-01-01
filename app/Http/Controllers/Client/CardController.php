@@ -210,6 +210,15 @@ class CardController extends ClientBaseController
             'action' => ['nullable', 'in:save_draft,publish'],
         ]);
 
+        // Validate & normalize optional WhatsApp number (Indian 10-digit -> 91XXXXXXXXXX; preserves international)
+        if (!empty($validated['whatsapp'])) {
+            $waNormalized = SmartLinkResolver::normalizeWhatsAppNumber($validated['whatsapp']);
+            if (!$waNormalized) {
+                return back()->withErrors(['whatsapp' => 'Please enter a valid WhatsApp number (10-digit Indian mobile number or international number with country code).'])->withInput();
+            }
+            $validated['whatsapp'] = $waNormalized;
+        }
+
         // Sanitize all URLs through strict protocol allowlist
         foreach (['about_cta_url', 'consultation_url', 'google_review_url', 'website_url', 'google_maps_url', 'custom_cta_url'] as $urlField) {
             if (!empty($validated[$urlField])) {

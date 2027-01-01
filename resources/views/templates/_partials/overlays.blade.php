@@ -7,8 +7,9 @@
     $activeServices = $card->activeServices ?? collect();
     $hasServices = $activeServices->isNotEmpty() && $card->sectionEnabled('services');
     $wa = $card->primaryContact('WHATSAPP');
+    $waUrl = \App\Services\SmartLink\SmartLinkResolver::buildWhatsAppUrl($wa);
     $ownerEmail = $card->primaryContact('EMAIL');
-    $hasEnquiry = !$isPreview && $card->sectionEnabled('enquiry') && ($wa || $ownerEmail);
+    $hasEnquiry = !$isPreview && $card->sectionEnabled('enquiry') && ($waUrl || $ownerEmail);
 @endphp
 
 {{-- Menu Drawer --}}
@@ -137,7 +138,7 @@
             <h2 class="tl-sheet-title">Send an Enquiry</h2>
             <button type="button" class="tl-close" data-close-overlay aria-label="Close"><x-icon name="close" /></button>
         </div>
-        <p style="margin:-6px 0 12px;font-size:0.78rem;color:#5e6472;">Sent directly to {{ $card->full_name }}'s {{ $wa && $ownerEmail ? 'WhatsApp or Email' : ($wa ? 'WhatsApp' : 'Email') }}. Personal details are not stored on our server.</p>
+        <p style="margin:-6px 0 12px;font-size:0.78rem;color:#5e6472;">Opens a pre-filled {{ $waUrl && $ownerEmail ? 'WhatsApp or Email' : ($waUrl ? 'WhatsApp' : 'Email') }} draft to {{ $card->full_name }} — press Send to deliver. Personal details are not stored on our server.</p>
         <div id="tl-enq-feedback" style="display:none;" class="tl-alert-ok" role="status"></div>
         <a id="tl-enq-launch" href="#" target="_blank" rel="noopener noreferrer" class="tl-btn" style="display:none;width:100%;margin-bottom:12px;">Open Now →</a>
         <form action="{{ route('public.card.enquiry', ['slug' => $card->slug]) }}" method="POST" class="tl-form" id="tl-enquiry-form">
@@ -146,15 +147,15 @@
             <input type="hidden" name="service_title" id="enq-service-title" value="">
             <div class="tl-field">
                 <label for="enq-name">Full Name *</label>
-                <input id="enq-name" name="name" type="text" required maxlength="120" placeholder="Priya Nair">
+                <input id="enq-name" name="name" type="text" required maxlength="120" placeholder="Enter your full name">
             </div>
             <div class="tl-field">
-                <label for="enq-phone">Mobile Number *</label>
-                <input id="enq-phone" name="phone" type="tel" required maxlength="40" placeholder="+91 98200 00000">
+                <label for="enq-phone">Mobile Number * <span style="font-weight:400;color:#767e90;">(defaults to +91; include country code for international)</span></label>
+                <input id="enq-phone" name="phone" type="tel" required maxlength="40" placeholder="Enter your mobile number">
             </div>
             <div class="tl-field">
                 <label for="enq-email">Email Address <span style="font-weight:400;color:#767e90;">(optional)</span></label>
-                <input id="enq-email" name="email" type="email" maxlength="160" placeholder="you@company.com">
+                <input id="enq-email" name="email" type="email" maxlength="160" placeholder="Enter your email address">
             </div>
             @if($hasServices)
             <div class="tl-field">
@@ -167,7 +168,7 @@
                 </select>
             </div>
             @endif
-            @if($wa && $ownerEmail)
+            @if($waUrl && $ownerEmail)
             <div class="tl-field">
                 <label>Send Enquiry Via</label>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -179,16 +180,16 @@
                     </label>
                 </div>
             </div>
-            @elseif($wa)
+            @elseif($waUrl)
                 <input type="hidden" name="channel" value="whatsapp">
             @else
                 <input type="hidden" name="channel" value="email">
             @endif
             <div class="tl-field">
                 <label for="enq-msg">Message *</label>
-                <textarea id="enq-msg" name="message" rows="3" required minlength="5" maxlength="1500" placeholder="Tell us what you need..."></textarea>
+                <textarea id="enq-msg" name="message" rows="3" required minlength="5" maxlength="1500" placeholder="Tell us about your requirement..."></textarea>
             </div>
-            <button type="submit" class="tl-btn" style="width:100%;" id="tl-enq-submit">Continue to {{ $wa ? 'WhatsApp' : 'Email' }}</button>
+            <button type="submit" class="tl-btn" style="width:100%;" id="tl-enq-submit">Continue to {{ $waUrl ? 'WhatsApp' : 'Email' }}</button>
         </form>
     </div>
 </div>

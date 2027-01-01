@@ -147,8 +147,9 @@ class AdminController extends Controller
             ]);
 
             if ($tenant->phone) {
+                $waNormalized = SmartLinkResolver::normalizeWhatsAppNumber($tenant->phone) ?: $tenant->phone;
                 CardContact::create(['digital_card_id' => $card->id, 'tenant_id' => $tenant->id, 'type' => 'PHONE', 'label' => 'Call', 'value' => $tenant->phone, 'is_primary' => true, 'sort_order' => 1]);
-                CardContact::create(['digital_card_id' => $card->id, 'tenant_id' => $tenant->id, 'type' => 'WHATSAPP', 'label' => 'WhatsApp', 'value' => $tenant->phone, 'is_primary' => true, 'sort_order' => 2]);
+                CardContact::create(['digital_card_id' => $card->id, 'tenant_id' => $tenant->id, 'type' => 'WHATSAPP', 'label' => 'WhatsApp', 'value' => $waNormalized, 'is_primary' => true, 'sort_order' => 2]);
             }
             if ($tenant->email) {
                 CardContact::create(['digital_card_id' => $card->id, 'tenant_id' => $tenant->id, 'type' => 'EMAIL', 'label' => 'Email', 'value' => $tenant->email, 'is_primary' => true, 'sort_order' => 3]);
@@ -248,6 +249,12 @@ class AdminController extends Controller
             'profile_photo.mimes' => 'Profile photo must be JPG, PNG, or WebP.',
             'company_logo.mimes' => 'Company logo must be JPG, PNG, or WebP.',
         ]);
+
+        $waRaw = !empty($validated['whatsapp']) ? $validated['whatsapp'] : $validated['phone'];
+        $waNormalizedForCard = SmartLinkResolver::normalizeWhatsAppNumber($waRaw);
+        if (!empty($validated['whatsapp']) && !$waNormalizedForCard) {
+            return back()->withErrors(['whatsapp' => 'Please enter a valid WhatsApp number (10-digit Indian mobile number or international number with country code).'])->withInput();
+        }
 
         $plan = !empty($validated['plan_id'])
             ? Plan::findOrFail($validated['plan_id'])
@@ -355,7 +362,9 @@ class AdminController extends Controller
                         'published_at' => $publishNow ? now() : null,
                     ]);
 
-                    $waPhone = !empty($validated['whatsapp']) ? $validated['whatsapp'] : $validated['phone'];
+                    $waPhone = !empty($validated['whatsapp'])
+                        ? (SmartLinkResolver::normalizeWhatsAppNumber($validated['whatsapp']) ?: $validated['whatsapp'])
+                        : (SmartLinkResolver::normalizeWhatsAppNumber($validated['phone']) ?: $validated['phone']);
                     CardContact::create(['digital_card_id' => $createdCard->id, 'tenant_id' => $tenant->id, 'type' => 'PHONE', 'label' => 'Call', 'value' => $validated['phone'], 'is_primary' => true, 'sort_order' => 1]);
                     CardContact::create(['digital_card_id' => $createdCard->id, 'tenant_id' => $tenant->id, 'type' => 'WHATSAPP', 'label' => 'WhatsApp', 'value' => $waPhone, 'is_primary' => true, 'sort_order' => 2]);
                     CardContact::create(['digital_card_id' => $createdCard->id, 'tenant_id' => $tenant->id, 'type' => 'EMAIL', 'label' => 'Email', 'value' => $validated['email'], 'is_primary' => true, 'sort_order' => 3]);

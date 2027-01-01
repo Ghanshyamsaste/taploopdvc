@@ -135,11 +135,11 @@ class CardController extends Controller
         $card = $resolved['card'];
 
         $wa = $card->primaryContact('WHATSAPP');
-        $waDigits = $wa ? preg_replace('/\D+/', '', $wa) : '';
+        $waNormalized = \App\Services\SmartLink\SmartLinkResolver::normalizeWhatsAppNumber($wa);
         $ownerEmail = $card->primaryContact('EMAIL');
 
-        if ($waDigits === '' && !$ownerEmail) {
-            $msg = 'No WhatsApp number or email address is configured for enquiries on this card.';
+        if (!$waNormalized && !$ownerEmail) {
+            $msg = 'No valid WhatsApp number or email address is configured for enquiries on this card.';
             return $request->expectsJson()
                 ? response()->json(['ok' => false, 'message' => $msg], 422)
                 : back()->withErrors(['enquiry' => $msg]);
@@ -159,6 +159,16 @@ class CardController extends Controller
             'website_hp.max' => 'Spam check triggered.',
         ]);
 
+        // Validate visitor mobile number (defaults to Indian +91 for 10-digit numbers; preserves international)
+        $visitorPhoneNormalized = \App\Services\SmartLink\SmartLinkResolver::normalizeWhatsAppNumber($validated['phone']);
+        if (!$visitorPhoneNormalized) {
+            $msg = 'Please enter a valid mobile number (10-digit Indian number or international number with country code).';
+            return $request->expectsJson()
+                ? response()->json(['ok' => false, 'message' => $msg, 'errors' => ['phone' => [$msg]]], 422)
+                : back()->withErrors(['phone' => $msg])->withInput();
+        }
+        $visitorPhoneDisplay = '+' . $visitorPhoneNormalized;
+
         // Resolve interested service title strictly from published card services
         $serviceTitle = null;
         if (!empty($validated['service_id'])) {
@@ -168,8 +178,8 @@ class CardController extends Controller
             $serviceTitle = $card->activeServices->firstWhere('title', trim($validated['service_title']))?->title;
         }
 
-        $channel = $validated['channel'] ?? ($waDigits !== '' ? 'whatsapp' : 'email');
-        if ($channel === 'whatsapp' && $waDigits === '') {
+        $channel = $validated['channel'] ?? ($waNormalized ? 'whatsapp' : 'email');
+        if ($channel === 'whatsapp' && !$waNormalized) {
             $channel = 'email';
         }
         if ($channel === 'email' && !$ownerEmail) {
@@ -181,18 +191,21 @@ class CardController extends Controller
             '',
             $serviceTitle ? "Enquiry for: {$serviceTitle}" : 'New card enquiry',
             "Name: {$validated['name']}",
-            "Phone: {$validated['phone']}",
+            "Mobile: {$visitorPhoneDisplay}",
         ];
         if (!empty($validated['email'])) {
             $lines[] = "Email: {$validated['email']}";
         }
         $lines[] = '';
         $lines[] = "Message: {$validated['message']}";
+        $lines[] = '';
+        $lines[] = "Card: {$card->publicUrl()}";
         $bodyText = implode("\n", $lines);
 
         if ($channel === 'whatsapp') {
-            $dispatchUrl = 'https://wa.me/' . $waDigits . '?text=' . rawurlencode($bodyText);
+            $dispatchUrl = \App\Services\SmartLink\SmartLinkResolver::buildWhatsAppUrl($waNormalized, $bodyText);
             $channelLabel = 'WhatsApp';
+            $successMessage = 'Ready to open WhatsApp with your pre-filled enquiry. Press Send in WhatsApp to deliver it. No personal data was stored on our server.';
         } else {
             $subject = $serviceTitle
                 ? "Enquiry about {$serviceTitle} — {$validated['name']}"
@@ -201,12 +214,11 @@ class CardController extends Controller
                 . '?subject=' . rawurlencode($subject)
                 . '&body=' . rawurlencode($bodyText);
             $channelLabel = 'Email';
+            $successMessage = 'Ready to open your email app with your pre-filled enquiry. Press Send to deliver it. No personal data was stored on our server.';
         }
 
-        // Privacy-first: record ONLY an anonymous aggregate counter; do NOT store personal enquiry details in DB.
+        // Privacy-first: record ONLY an anonymous aggregate counter; do NOT store or log personal enquiry details.
         $analytics->record($card->tenant_id, 'card', $card->id, 'enquiry');
-
-        $successMessage = "Ready to send via {$channelLabel}. No personal data was stored on our server.";
 
         if ($request->expectsJson()) {
             return response()->json([
